@@ -864,7 +864,7 @@ static inline int16_t negamax(thread_t *thread, searchstack_t *ss,
     opponent_worsening = ss->static_eval + (ss - 1)->static_eval > 1;
   }
 
-  const uint8_t improving = improvement > 0;
+  uint8_t improving = improvement > 0;
 
   (ss + 2)->cutoff_cnt = 0;
 
@@ -1069,6 +1069,8 @@ static inline int16_t negamax(thread_t *thread, searchstack_t *ss,
     }
   }
 
+  improving |= ss->static_eval >= beta;
+
   // Internal Iterative Reductions
   if (!root_node && !all_node && !ss->excluded_move && depth >= IIR_DEPTH &&
       (!tt_move || tt_depth < depth - IIR_DEPTH_REDUCTION ||
@@ -1110,8 +1112,8 @@ static inline int16_t negamax(thread_t *thread, searchstack_t *ss,
     // Multicut: Singular search failed high so if singular beta beats our
     // beta we can assume the main search will also fail high and thus we can
     // just cutoff here
-    else if (s_beta >= beta) {
-      return s_beta;
+    else if (s_score >= beta && !is_decisive(s_score)) {
+      return s_score;
     }
 
     // Negative Extensions
@@ -1216,8 +1218,8 @@ static inline int16_t negamax(thread_t *thread, searchstack_t *ss,
         continue;
       }
 
-      int noisy_futility_margin = ss->static_eval + BNFP_MARGIN * depth + ss->history_score / BNFP_DIVISOR;
-      if (!in_check && depth < 10 && picker.stage == STAGE_BAD_NOISY &&
+      int noisy_futility_margin = ss->static_eval + BNFP_MARGIN * lmr_depth + ss->history_score / BNFP_DIVISOR;
+      if (!in_check && lmr_depth < 10 && picker.stage == STAGE_BAD_NOISY &&
           noisy_futility_margin <= alpha && !is_direct_check(pos, &check_info, move)) {
         break;
       }
